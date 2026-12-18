@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#071013" />
+    <title>The Sailor · Final Watch</title>
+    <meta
+      name="description"
+      content="An isolated offshore beacon station. Two old sailors. One last manned watch before the lights go automatic. A playable first-person maritime horror story with real-time ocean physics and procedural Web Audio."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230d1c1e'/%3E%3Cpath d='M26 54h12l-3-28h-6z' fill='%2323393d' stroke='%23e28955' stroke-width='1.5'/%3E%3Crect x='25' y='18' width='14' height='9' rx='1' fill='%231a2c30' stroke='%23e28955' stroke-width='1.5'/%3E%3Ccircle cx='32' cy='22.5' r='3.5' fill='%23ffaa55'/%3E%3Ccircle cx='32' cy='22.5' r='10' fill='%23e28955' opacity='0.28'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;500;600&family=Special+Elite&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas id="film" aria-label="The Sailor, first person offshore station"></canvas>
+    <div id="atmosphere" aria-hidden="true"></div>
+    <div id="flash" aria-hidden="true"></div>
+    <div id="rails" aria-hidden="true">
+      <div class="rail rail-top"></div>
+      <div class="rail rail-bottom"></div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loader" class="screen active">
+      <div class="loader-inner">
+        <div class="loader-kicker">KESTREL REEF · STATION 09</div>
+        <div class="loader-title">FINAL WATCH</div>
+        <div class="loader-bar"><div id="loaderFill"></div></div>
+        <div id="loaderStatus" class="loader-status">Synthesizing sea state &amp; acoustics…</div>
+      </div>
+    </div>
+
+    <!-- Landing / Title Screen -->
+    <div id="titleScreen" class="screen">
+      <div class="title-scrim"></div>
+      <div class="title-content">
+        <div class="title-kicker">Kestrel Reef · North Atlantic · 05:14 UTC</div>
+        <h1 class="game-title">
+          <span>THE</span>
+          <span>SAILOR</span>
+        </h1>
+        <p class="title-sub">
+          An isolated station at sea. Two old watchmates. One last night before the beacons go automatic.
+        </p>
+        <nav class="title-nav" aria-label="Main Menu">
+          <button id="btnPlay" class="nav-btn primary" type="button">
+            <span class="dash"></span><span id="btnPlayLabel">BEGIN WATCH</span>
+          </button>
+          <button id="btnNewWatch" class="nav-btn hidden" type="button">
+            <span class="dash"></span><span>NEW WATCH</span>
+          </button>
+          <button id="btnReplay" class="nav-btn hidden" type="button">
+            <span class="dash"></span><span>REPLAY FROM</span>
+          </button>
+          <button id="btnControls" class="nav-btn" type="button">
+            <span class="dash"></span><span>CONTROLS</span>
+          </button>
+          <button id="btnSettings" class="nav-btn" type="button">
+            <span class="dash"></span><span>SETTINGS</span>
+          </button>
+          <button id="btnCredits" class="nav-btn" type="button">
+            <span class="dash"></span><span>CREDITS</span>
+          </button>
+        </nav>
+      </div>
+      <div class="title-footer">
+        <div class="headphones-note">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+          </svg>
+          <span>Headphones recommended · Procedural Web Audio mix</span>
+        </div>
+        <div class="build-tag">WebGL2 · Gerstner Ocean · 6-DOF Buoyancy · Acoustic Occlusion</div>
+      </div>
+    </div>
+
+    <!-- Active Gameplay HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top-left">
+        <div class="hud-station">Kestrel Reef</div>
+        <div id="hudTime" class="hud-time">TUESDAY AFTERNOON · 16:40</div>
+        <div class="hud-task-block">
+          <div id="hudZone" class="hud-zone">GALLEY</div>
+          <div id="hudTask" class="hud-task">Pour two mugs of tea</div>
+        </div>
+      </div>
+
+      <div id="mouseToast" class="mouse-toast hidden">
+        Mouse look is active — press <strong>L</strong> for drag look, <strong>P</strong> to pause.
+      </div>
+
+      <div id="fpsBadge" class="fps-badge hidden"></div>
+
+      <!-- Center Reticle & Prompt -->
+      <div id="dot" class="reticle-dot"></div>
+      <div id="prompt" class="interact-prompt hidden">
+        <span id="promptKey" class="key-pill">E</span>
+        <span id="promptText">Pour tea</span>
+      </div>
+
+      <!-- Optical Bearing Sight Overlay -->
+      <div id="aiming" class="aiming-overlay hidden">
+        <div class="aiming-vignette"></div>
+        <svg id="sightSvg" viewBox="0 0 600 600" class="sight-svg" aria-hidden="true">
+          <circle cx="300" cy="300" r="190" fill="none" stroke="rgba(238,233,217,0.22)" stroke-width="1" />
+          <circle cx="300" cy="300" r="110" fill="none" stroke="rgba(238,233,217,0.16)" stroke-width="1" stroke-dasharray="4 6" />
+          <circle cx="300" cy="300" r="12" fill="none" stroke="#e28955" stroke-width="1.5" />
+          <line x1="80" y1="300" x2="276" y2="300" stroke="rgba(238,233,217,0.35)" stroke-width="1" />
+          <line x1="324" y1="300" x2="520" y2="300" stroke="rgba(238,233,217,0.35)" stroke-width="1" />
+          <line x1="300" y1="80" x2="300" y2="276" stroke="rgba(238,233,217,0.35)" stroke-width="1" />
+          <line x1="300" y1="324" x2="300" y2="520" stroke="rgba(238,233,217,0.35)" stroke-width="1" />
+          <g id="sightTicks"></g>
+          <g id="sightNeedle" transform="translate(300,300)">
+            <polygon points="0,-192 -5,-175 5,-175" fill="#e28955" />
+          </g>
+        </svg>
+        <div class="aiming-readout">
+          <div id="lensLabel" class="lens-label">ALIDADE OPTIC · 2.4×</div>
+          <div id="lensWay" class="lens-way">000° TRUE</div>
+          <div id="lensList" class="lens-list">Hold <strong>F</strong> to steady against deck sway</div>
+        </div>
+      </div>
+
+      <!-- Radio Fine-Tuning Panel -->
+      <div id="freq" class="freq-panel hidden">
+        <div class="freq-header">
+          <span>SHORTWAVE RECEIVER · CH 16 / AUX</span>
+          <span id="freqMhz" class="freq-mhz">156.200 MHz</span>
+        </div>
+        <div class="freq-track">
+          <div id="freqTargetZone" class="freq-target-zone"></div>
+          <div id="freqNeedle" class="freq-needle"></div>
+        </div>
+        <div class="freq-meter-row">
+          <span class="freq-label">Signal lock</span>
+          <div class="freq-bar"><div id="freqFill" class="freq-fill"></div></div>
+          <span id="freqPct" class="freq-pct">0%</span>
+        </div>
+        <div id="freqHint" class="freq-hint">Turn dial: <strong>A / D</strong> or <strong>Scroll</strong> · Target: 156.800 MHz · Lock with <strong>E</strong></div>
+        <div id="freqMorse" class="freq-morse">· — · · &nbsp; listening…</div>
+      </div>
+
+      <!-- Narrative Choice Overlay (Act IV) -->
+      <div id="choicePanel" class="choice-panel hidden">
+        <div class="choice-kicker">04 · THE AUTOMATIC LIGHT</div>
+        <h2 class="choice-title">Choose the station's final order</h2>
+        <div id="choiceOptions" class="choice-options"></div>
+      </div>
+
+      <!-- Subtitles / Captions -->
+      <div id="caption" class="caption-box hidden">
+        <span id="speaker" class="caption-speaker"></span>
+        <span id="speech" class="caption-speech"></span>
+      </div>
+
+      <!-- Bottom Keybind Strip -->
+      <div id="keys" class="keybind-strip">
+        <span><kbd>WASD</kbd> Walk</span>
+        <span><kbd>Mouse</kbd> Look</span>
+        <span><kbd>E</kbd> Use</span>
+        <span><kbd>Z</kbd> Optic</span>
+        <span><kbd>F</kbd> Auto-walk</span>
+        <span><kbd>Tab</kbd> Log</span>
+        <span><kbd>P</kbd> Pause</span>
+      </div>
+    </div>
+
+    <!-- Watch Log Drawer -->
+    <div id="logbook" class="modal hidden" role="dialog" aria-label="Watch Log">
+      <div class="modal-card wide">
+        <div class="modal-kicker">KESTREL REEF · LOGBOOK</div>
+        <h2 class="modal-title">Watch Log</h2>
+        <div class="log-grid">
+          <div>
+            <h3>Current Task</h3>
+            <p id="logTask" class="log-task">Pour two mugs of tea</p>
+            <h3>Discovered Notes &amp; Logs</h3>
+            <ul id="logEntries" class="log-list"></ul>
+          </div>
+          <div>
+            <h3>Last Heard</h3>
+            <div id="logTranscript" class="log-transcript"></div>
+          </div>
+        </div>
+        <button class="back-btn" data-close="logbook" type="button">‹ CLOSE LOG <kbd>Tab</kbd></button>
+      </div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pause" class="modal hidden" role="dialog" aria-label="Pause Menu">
+      <div class="modal-card">
+        <div class="modal-kicker" id="pauseChapter">01 · TWO FOR TEA</div>
+        <h2 class="modal-title">WATCH PAUSED</h2>
+        <nav class="title-nav">
+          <button id="btnResume" class="nav-btn primary" type="button"><span class="dash"></span><span>RESUME</span></button>
+          <button id="btnPauseNew" class="nav-btn" type="button"><span class="dash"></span><span>NEW WATCH</span></button>
+          <button id="btnPauseControls" class="nav-btn" type="button"><span class="dash"></span><span>CONTROLS</span></button>
+          <button id="btnPauseSettings" class="nav-btn" type="button"><span class="dash"></span><span>SETTINGS</span></button>
+          <button id="btnPauseTitle" class="nav-btn" type="button"><span class="dash"></span><span>TITLE SCREEN</span></button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Controls Overlay -->
+    <div id="controls" class="modal hidden" role="dialog" aria-label="Controls">
+      <div class="modal-card wide">
+        <div class="modal-kicker">FIELD MANUAL</div>
+        <h2 class="modal-title">CONTROLS</h2>
+        <div class="controls-table">
+          <div class="ctrl-row"><span class="ctrl-label">Walk</span><span><strong>W A S D</strong> — <em>Shift to hurry</em></span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Look</span><span>Move the mouse or use arrow keys</span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Mouse look</span><span>On by default — <strong>L</strong> toggles drag look</span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Use / Interact</span><span><strong>E</strong>, <strong>Space</strong>, or <strong>Left Click</strong></span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Look closely</span><span><strong>Z</strong> or <strong>Right Click</strong> (Alidade optic)</span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Walk to task</span><span><strong>F</strong> — Press again to cancel</span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Steady the sight</span><span>Hold <strong>F</strong> while looking through optic</span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Turn radio dial</span><span><strong>A / D</strong>, arrow keys, or mouse wheel</span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Watch log</span><span><strong>Tab</strong></span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Telemetry overlay</span><span><strong>T</strong> (FPS, swell, physics, acoustics)</span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Pause</span><span><strong>Esc</strong> or <strong>P</strong></span></div>
+          <div class="ctrl-row"><span class="ctrl-label">Full screen</span><span><strong>V</strong></span></div>
+        </div>
+        <button class="back-btn" data-close="controls" type="button">‹ BACK</button>
+      </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings" class="modal hidden" role="dialog" aria-label="Settings">
+      <div class="modal-card wide">
+        <div class="modal-kicker">SYSTEM &amp; PRESENTATION</div>
+        <h2 class="modal-title">SETTINGS</h2>
+        <div class="settings-grid">
+          <label class="setting-row">
+            <span>Master volume</span>
+            <input id="optMaster" type="range" min="0" max="100" value="90" />
+            <em id="valMaster">90%</em>
+          </label>
+          <label class="setting-row">
+            <span>Ambience &amp; ocean</span>
+            <input id="optAmbience" type="range" min="0" max="100" value="80" />
+            <em id="valAmbience">80%</em>
+          </label>
+          <label class="setting-row">
+            <span>Dialogue tone &amp; cues</span>
+            <input id="optDialogue" type="range" min="0" max="100" value="95" />
+            <em id="valDialogue">95%</em>
+          </label>
+          <label class="setting-row">
+            <span>Look speed</span>
+            <input id="optLookSpeed" type="range" min="30" max="200" value="100" />
+            <em id="valLookSpeed">100%</em>
+          </label>
+          <label class="setting-row">
+            <span>Camera sway &amp; swell</span>
+            <input id="optSway" type="range" min="0" max="150" value="85" />
+            <em id="valSway">85%</em>
+          </label>
+          <label class="setting-row">
+            <span>Film grain &amp; soft focus</span>
+            <input id="optGrain" type="range" min="0" max="100" value="75" />
+            <em id="valGrain">75%</em>
+          </label>
+          <label class="setting-row">
+            <span>Exposure</span>
+            <input id="optExposure" type="range" min="60" max="150" value="105" />
+            <em id="valExposure">105%</em>
+          </label>
+          <label class="setting-row">
+            <span>Captions</span>
+            <select id="optCaptions">
+              <option value="standard">Standard</option>
+              <option value="large">Large</option>
+              <option value="xlarge">Extra large</option>
+              <option value="off">Off</option>
+            </select>
+            <em></em>
+          </label>
+          <label class="setting-row">
+            <span>Guidance</span>
+            <select id="optGuidance">
+              <option value="on">On</option>
+              <option value="minimal">Minimal</option>
+            </select>
+            <em></em>
+          </label>
+          <label class="setting-row">
+            <span>Image quality</span>
+            <select id="optQuality">
+              <option value="performance">Performance</option>
+              <option value="high" selected>High</option>
+              <option value="ultra">Very high</option>
+            </select>
+            <em></em>
+          </label>
+          <label class="setting-row toggle">
+            <span>Invert mouse Y</span>
+            <input id="optInvertY" type="checkbox" />
+            <em></em>
+          </label>
+          <label class="setting-row toggle">
+            <span>Lightning &amp; flicker</span>
+            <input id="optLightning" type="checkbox" checked />
+            <em></em>
+          </label>
+          <label class="setting-row toggle">
+            <span>Show telemetry (FPS / physics)</span>
+            <input id="optShowFps" type="checkbox" />
+            <em></em>
+          </label>
+        </div>
+        <button class="back-btn" data-close="settings" type="button">‹ BACK</button>
+      </div>
+    </div>
+
+    <!-- Credits Overlay -->
+    <div id="credits" class="modal hidden" role="dialog" aria-label="Credits">
+      <div class="modal-card wide">
+        <div class="modal-kicker">PRODUCTION NOTES</div>
+        <h2 class="modal-title">THE SAILOR</h2>
+        <div class="credits-body">
+          <p class="credits-lead">
+            Kestrel Reef Station 09. One last manned watch before the beacon goes automatic.
+          </p>
+          <div class="credits-grid">
+            <div>
+              <h3>Engineering &amp; Physics</h3>
+              <p>Analytical 6-octave Gerstner wave spectrum with CPU/GPU parity, Jacobian crest foam, and Fresnel scattering.</p>
+              <p>6-DOF damped spring-damper station buoyancy with coupled camera roll compensation.</p>
+              <p>Symplectic Verlet pendulums for caged marine lanterns, wind-advected rain particles, and kettle steam buoyancy.</p>
+            </div>
+            <div>
+              <h3>Audio &amp; Story</h3>
+              <p>Real-time procedural Web Audio API engine: filtered surf, rain hiss, hull groans, speed-of-sound thunder delay, heterodyne shortwave static, Morse beacon, foghorn, and low-pass acoustic door occlusion.</p>
+              <p>Characters: <strong>Callum Reid</strong> (Senior Keeper) &amp; <strong>Ellis Ward</strong> (Night Relief).</p>
+              <p>Built with Three.js, TypeScript, and Vite — original procedural sets, shaders, and canvas PBR textures.</p>
+            </div>
+          </div>
+        </div>
+        <button class="back-btn" data-close="credits" type="button">‹ BACK</button>
+      </div>
+    </div>
+
+    <!-- Replay From Chapter Select -->
+    <div id="replay" class="modal hidden" role="dialog" aria-label="Replay Chapter">
+      <div class="modal-card">
+        <div class="modal-kicker">CHAPTER SELECT</div>
+        <h2 class="modal-title">REPLAY FROM</h2>
+        <div id="replayList" class="replay-list"></div>
+        <button class="back-btn" data-close="replay" type="button">‹ BACK</button>
+      </div>
+    </div>
+
+    <!-- Confirm New Watch -->
+    <div id="confirm" class="modal hidden" role="dialog" aria-label="Begin again">
+      <div class="modal-card">
+        <div class="modal-kicker">NEW WATCH</div>
+        <h2 class="modal-title">Begin again?</h2>
+        <p class="confirm-text">Starting a new watch resets your current act progress. Discovered settings are preserved.</p>
+        <div class="confirm-actions">
+          <button id="btnConfirmNew" class="nav-btn primary" type="button"><span class="dash"></span><span>START OVER</span></button>
+          <button class="back-btn" data-close="confirm" type="button">CANCEL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ending Screen -->
+    <div id="finish" class="modal hidden" role="dialog" aria-label="Watch Complete">
+      <div class="modal-card wide">
+        <div class="modal-kicker" id="endKicker">WATCH COMPLETE</div>
+        <h2 class="modal-title" id="endTitle">THE LIGHT HOLDS</h2>
+        <p class="end-epilogue" id="endEpilogue"></p>
+        <div class="end-stats" id="endStats"></div>
+        <div class="confirm-actions">
+          <button id="btnEndAgain" class="nav-btn primary" type="button"><span class="dash"></span><span>PLAY AGAIN</span></button>
+          <button id="btnEndHome" class="nav-btn" type="button"><span class="dash"></span><span>TITLE SCREEN</span></button>
+        </div>
+      </div>
+    </div>
+
+    <pre id="error" class="fatal-error hidden"></pre>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
